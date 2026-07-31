@@ -110,11 +110,15 @@ export function NotesCard({
     if (!body) return;
     setSaving(true);
     try {
-      const note = await addPromptNote(promptId, body);
-      onNotesChange([note, ...notes]);
+      const result = await addPromptNote(promptId, body);
+      if ('error' in result) {
+        toast.error(result.error);
+        return;
+      }
+      onNotesChange([result, ...notes]);
       setDraft('');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to add note');
+    } catch {
+      toast.error('Failed to add note');
     } finally {
       setSaving(false);
     }
@@ -152,9 +156,18 @@ export function NotesCard({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               rows={2}
+              maxLength={2000}
               className="text-sm"
             />
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between">
+              <p
+                className={cn(
+                  'text-[11px] text-muted-foreground',
+                  draft.length > 2000 && 'text-red-500',
+                )}
+              >
+                {draft.length}/2000
+              </p>
               <Button
                 size="sm"
                 className="gap-2"
@@ -217,17 +230,23 @@ export function TargetUrlsCard({
 }) {
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleAdd = useCallback(async () => {
     const value = draft.trim();
     if (!value) return;
     setSaving(true);
+    setError(null);
     try {
-      const added = await addPromptTargetUrl(promptId, value);
-      onUrlsChange([...urls, added]);
+      const result = await addPromptTargetUrl(promptId, value);
+      if ('error' in result) {
+        setError(result.error);
+        return;
+      }
+      onUrlsChange([...urls, result]);
       setDraft('');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to add URL');
+    } catch {
+      setError('Failed to add URL');
     } finally {
       setSaving(false);
     }
@@ -260,33 +279,39 @@ export function TargetUrlsCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {canManage && (
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="https://example.com/blog/comparison-post"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAdd();
-                }
-              }}
-              className="h-8 text-xs"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1.5"
-              onClick={handleAdd}
-              disabled={saving || !draft.trim()}
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" />
-              )}
-              Add
-            </Button>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="https://example.com/blog/comparison-post"
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (error) setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAdd();
+                  }
+                }}
+                className="h-8 text-xs"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5"
+                onClick={handleAdd}
+                disabled={saving || !draft.trim()}
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                Add
+              </Button>
+            </div>
+            {error && <p className="text-xs text-red-500">{error}</p>}
           </div>
         )}
         {urls.length === 0 ? (
